@@ -8,8 +8,6 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    env:
-      API_BASE_URL: ${{ vars.API_BASE_URL || 'http://127.0.0.1:8000' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -36,13 +34,20 @@ jobs:
       - name: Patch AndroidManifest (INTERNET + cleartext)
         run: python3 .github/patch_manifest.py
 
+      - name: Verify manifest
+        run: |
+          M=mobile/android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.INTERNET' "$M" || { echo "FATAL: no INTERNET"; exit 1; }
+          grep -q 'usesCleartextTraffic="true"' "$M" || { echo "FATAL: no cleartext"; exit 1; }
+          echo "manifest OK"
+
       - name: Install deps
         working-directory: mobile
         run: flutter pub get
 
       - name: Build release APK
         working-directory: mobile
-        run: flutter build apk --release --dart-define=API=${{ env.API_BASE_URL }}
+        run: flutter build apk --release --dart-define=API=http://127.0.0.1:8000
 
       - name: Upload APK
         uses: actions/upload-artifact@v5
