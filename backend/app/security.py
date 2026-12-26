@@ -1,11 +1,11 @@
 import secrets, uuid
 from datetime import datetime, timedelta, timezone
+import jwt
 from passlib.context import CryptContext
-from jose import jwt, JWTError
 from .config import settings
 
-pwd_ctx = CryptContext(schemes=["bcrypt"], deprecated="auto", bcrypt__rounds=12)
-pin_ctx = CryptContext(schemes=["bcrypt"], deprecated="auto", bcrypt__rounds=settings.pin_bcrypt_rounds)
+pwd_ctx = CryptContext(schemes=["pbkdf2_sha256"], pbkdf2_sha256__default_rounds=200000)
+pin_ctx = CryptContext(schemes=["pbkdf2_sha256"], pbkdf2_sha256__default_rounds=120000)
 
 def hash_password(p: str) -> str: return pwd_ctx.hash(p)
 def verify_password(p: str, h: str) -> bool:
@@ -34,7 +34,7 @@ def make_refresh(user_id: str) -> tuple[str, str, datetime]:
 
 def decode_token(token: str) -> dict | None:
     try: return jwt.decode(token, settings.jwt_secret, algorithms=[settings.algorithm])
-    except JWTError: return None
+    except Exception: return None
 
 def gen_wallet_number() -> str:
     return "SY" + "".join(str(secrets.randbelow(10)) for _ in range(12))

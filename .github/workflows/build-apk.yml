@@ -9,7 +9,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      API_BASE_URL: ${{ vars.API_BASE_URL || 'http://10.0.2.2:8000' }}
+      API_BASE_URL: ${{ vars.API_BASE_URL || 'http://127.0.0.1:8000' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -32,6 +32,9 @@ jobs:
       - name: Generate Android platform files
         working-directory: mobile
         run: flutter create --org com.syriacash --project-name syria_cash --platforms=android .
+
+      - name: Patch AndroidManifest (INTERNET + cleartext)
+        run: python3 .github/patch_manifest.py
 
       - name: Install deps
         working-directory: mobile

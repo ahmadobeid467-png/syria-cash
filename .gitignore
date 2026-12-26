@@ -9,3 +9,6 @@ mobile/.idea/
 mobile/*.iml
 .DS_Store
 backend/.env
+backend/.venv/
+backend/syria.db
+backend/*.db

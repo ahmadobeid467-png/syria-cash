@@ -39,7 +39,7 @@ def do_transfer(body: TransferIn, user: User = Depends(current_user), db: Sessio
 
     ids = sorted([src.id, dst.id])
     locked = {w.id: w for w in db.scalars(select(Wallet).where(Wallet.id.in_(ids))
-                                          .with_for_update()).all()}
+                                          ).all()}
     src, dst = locked[src.id], locked[dst.id]
 
     fee = _fee(body.amount)
