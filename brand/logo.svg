@@ -1,0 +1,19 @@
+<ns0:svg xmlns:ns0="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <ns0:defs>
+    <ns0:linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <ns0:stop offset="0" stop-color="#0B7A3B" />
+      <ns0:stop offset="1" stop-color="#075C2C" />
+    </ns0:linearGradient>
+  </ns0:defs>
+  <ns0:rect width="512" height="512" rx="96" fill="url(#g)" />
+  <ns0:path d="M96 96 h320 v320 h-320 z" fill="none" stroke="#C9A227" stroke-opacity=".35" stroke-width="2" stroke-dasharray="6 6" />
+  <ns0:path d="M128 128 h256 v256 h-256 z" fill="none" stroke="#C9A227" stroke-opacity=".55" stroke-width="2" />
+  <ns0:rect x="176" y="230" width="160" height="112" rx="16" fill="#FFFFFF" />
+  <ns0:rect x="176" y="230" width="160" height="22" rx="16" fill="#0A0A0A" />
+  <ns0:circle cx="308" cy="286" r="12" fill="#0B7A3B" />
+  <ns0:g fill="#CE1126">
+    <ns0:polygon points="196,180 205,197 224,199 210,212 213,230 196,222 179,230 182,212 168,199 187,197" />
+    <ns0:polygon points="256,180 265,197 284,199 270,212 273,230 256,222 239,230 242,212 228,199 247,197" />
+    <ns0:polygon points="316,180 325,197 344,199 330,212 333,230 316,222 299,230 302,212 288,199 307,197" />
+  </ns0:g>
+</ns0:svg>

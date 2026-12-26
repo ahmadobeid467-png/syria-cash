@@ -1,0 +1,40 @@
+from fastapi import APIRouter, Depends
+from sqlalchemy import select, desc
+from sqlalchemy.orm import Session
+from ..deps import get_db, current_user
+from ..models import User, Wallet, LedgerEntry, Transaction, Notification
+
+router = APIRouter(prefix="/api/wallet", tags=["wallet"])
+
+@router.get("/me")
+def me(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    w = db.scalar(select(Wallet).where(Wallet.user_id == user.id))
+    return {"wallet_number": w.wallet_number, "balance": str(w.balance), "currency": w.currency}
+
+@router.get("/ledger")
+def ledger(limit: int = 50, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    w = db.scalar(select(Wallet).where(Wallet.user_id == user.id))
+    rows = db.scalars(select(LedgerEntry).where(LedgerEntry.wallet_id == w.id)
+                      .order_by(desc(LedgerEntry.created_at)).limit(min(limit, 200))).all()
+    return [{"id": e.id, "direction": e.direction.value, "amount": str(e.amount),
+             "balance_after": str(e.balance_after), "description": e.description,
+             "tx_id": e.tx_id, "created_at": e.created_at.isoformat()} for e in rows]
+
+@router.get("/transactions")
+def transactions(limit: int = 50, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    w = db.scalar(select(Wallet).where(Wallet.user_id == user.id))
+    rows = db.scalars(select(Transaction).where(
+        (Transaction.from_wallet_id == w.id) | (Transaction.to_wallet_id == w.id))
+        .order_by(desc(Transaction.created_at)).limit(min(limit, 200))).all()
+    return [{"id": t.id, "ref": t.ref_number, "type": t.type.value, "status": t.status.value,
+             "amount": str(t.amount), "fee": str(t.fee),
+             "direction": "out" if t.from_wallet_id == w.id else "in",
+             "description": t.description, "created_at": t.created_at.isoformat(),
+             "completed_at": t.completed_at.isoformat() if t.completed_at else None} for t in rows]
+
+@router.get("/notifications")
+def notifications(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    rows = db.scalars(select(Notification).where(Notification.user_id == user.id)
+                      .order_by(desc(Notification.created_at)).limit(100)).all()
+    return [{"id": n.id, "type": n.type, "title": n.title, "body": n.body,
+             "read": n.read_at is not None, "created_at": n.created_at.isoformat()} for n in rows]

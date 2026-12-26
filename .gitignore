@@ -1,0 +1,11 @@
+# Flutter/Dart
+mobile/.dart_tool/
+mobile/build/
+mobile/.flutter-plugins-dependencies
+mobile/.packages
+mobile/pubspec.lock
+mobile/android/
+mobile/.idea/
+mobile/*.iml
+.DS_Store
+backend/.env

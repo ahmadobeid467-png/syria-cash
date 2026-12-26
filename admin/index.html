@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><title>SYRIA CASH — Admin</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  :root{--green:#0B7A3B;--red:#CE1126;--gold:#C9A227;--ink:#0A0A0A;--bg:#F7F8F6;--line:#E5E7EB}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,'Segoe UI',Tahoma;background:var(--bg);color:var(--ink)}
+  header{background:var(--green);color:#fff;padding:14px 20px;display:flex;gap:12px;align-items:center}
+  header b{letter-spacing:2px}
+  main{max-width:1200px;margin:16px auto;padding:0 16px}
+  .tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  .tab{padding:8px 14px;border-radius:10px;background:#fff;border:1px solid var(--line);cursor:pointer;font-weight:600}
+  .tab.on{background:var(--green);color:#fff;border-color:var(--green)}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px;overflow-x:auto}
+  .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px}
+  .stat .v{font-size:22px;font-weight:700;color:var(--green)}
+  .stat .k{color:#6B7280;font-size:12px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right}
+  th{color:#6B7280;font-weight:600}
+  input,button{padding:8px 10px;border-radius:8px;border:1px solid var(--line);font-family:inherit}
+  button{background:var(--green);color:#fff;border-color:var(--green);cursor:pointer;font-weight:600}
+  button.danger{background:var(--red);border-color:var(--red)}
+  .login{max-width:360px;margin:80px auto;padding:24px;background:#fff;border-radius:14px;border:1px solid var(--line)}
+  .login h1{color:var(--green);letter-spacing:2px}
+</style>
+</head>
+<body>
+<header><b>SYRIA CASH</b><span style="opacity:.7">لوحة الإدارة</span></header>
+
+<section id="loginView" class="login">
+  <h1>تسجيل دخول المشرف</h1>
+  <input id="lapi" placeholder="API URL (http://localhost:8000)" style="width:100%;margin-bottom:8px" value="http://localhost:8000">
+  <input id="lphone" placeholder="+9639XXXXXXXX" style="width:100%;margin-bottom:8px">
+  <input id="lpass" type="password" placeholder="كلمة المرور" style="width:100%;margin-bottom:8px">
+  <button onclick="doLogin()" style="width:100%">دخول</button>
+  <div id="lerr" style="color:var(--red);margin-top:8px;font-size:13px"></div>
+</section>
+
+<main id="appView" hidden>
+  <div class="tabs">
+    <div class="tab on" data-tab="stats">إحصاءات</div>
+    <div class="tab" data-tab="users">المستخدمون</div>
+    <div class="tab" data-tab="tx">المعاملات</div>
+    <div class="tab" data-tab="audit">سجل التدقيق</div>
+    <div class="tab" data-tab="tickets">الشكاوى</div>
+  </div>
+  <div id="content"></div>
+</main>
+
+<script>
+let API = 'http://localhost:8000';
+let access = localStorage.getItem('sa_access') || '';
+
+async function api(path, opts = {}) {
+  const r = await fetch(API + path, {
+    ...opts,
+    headers: { 'Content-Type': 'application/json',
+      ...(access ? { Authorization: 'Bearer ' + access } : {}), ...(opts.headers || {}) },
+  });
+  if (!r.ok) throw new Error((await r.json().catch(()=>({}))).detail || r.status);
+  return r.json();
+}
+
+async function doLogin() {
+  API = lapi.value.replace(/\/$/, '');
+  try {
+    const r = await api('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ phone: lphone.value.trim(), password: lpass.value }),
+    });
+    if (r.user.role !== 'admin' && r.user.role !== 'support')
+      throw new Error('هذا الحساب ليس مشرفاً');
+    access = r.access;
+    localStorage.setItem('sa_access', access);
+    showApp();
+  } catch (e) { lerr.textContent = e.message; }
+}
+
+function showApp() {
+  loginView.hidden = true; appView.hidden = false;
+  switchTab('stats');
+}
+
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('on'));
+  t.classList.add('on');
+  switchTab(t.dataset.tab);
+});
+
+const esc = s => String(s ?? '').replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+
+async function switchTab(name) {
+  content.innerHTML = '<div class="card">…تحميل</div>';
+  try {
+    if (name === 'stats') {
+      const s = await api('/api/admin/stats');
+      content.innerHTML = `<div class="stats">
+        <div class="stat"><div class="v">${s.users}</div><div class="k">المستخدمون</div></div>
+        <div class="stat"><div class="v">${s.wallets}</div><div class="k">المحافظ</div></div>
+        <div class="stat"><div class="v">${s.transactions}</div><div class="k">المعاملات</div></div>
+        <div class="stat"><div class="v">${esc(s.total_volume)}</div><div class="k">إجمالي الحجم (SYP)</div></div>
+        <div class="stat"><div class="v">${s.pending_users}</div><div class="k">بانتظار الموافقة</div></div>
+      </div>`;
+    } else if (name === 'users') {
+      const rows = await api('/api/admin/users');
+      content.innerHTML = `<div class="card"><table>
+        <tr><th>الهاتف</th><th>الاسم</th><th>المحفظة</th><th>الحالة</th><th>الدور</th><th></th></tr>
+        ${rows.map(u => `<tr>
+          <td>${esc(u.phone)}</td><td>${esc(u.full_name)}</td>
+          <td>${esc(u.wallet_number)}</td><td>${esc(u.status)}</td><td>${esc(u.role)}</td>
+          <td>
+            <button onclick="approve('${u.id}')">موافقة</button>
+            <button class="danger" onclick="suspend('${u.id}')">إيقاف</button>
+          </td></tr>`).join('')}
+      </table></div>`;
+    } else if (name === 'tx') {
+      const rows = await api('/api/admin/transactions');
+      content.innerHTML = `<div class="card"><table>
+        <tr><th>المرجع</th><th>النوع</th><th>الحالة</th><th>المبلغ</th><th>الرسوم</th><th>التاريخ</th></tr>
+        ${rows.map(t => `<tr>
+          <td>${esc(t.ref)}</td><td>${esc(t.type)}</td><td>${esc(t.status)}</td>
+          <td>${esc(t.amount)}</td><td>${esc(t.fee)}</td>
+          <td>${esc(t.created_at.slice(0,19).replace('T',' '))}</td>
+        </tr>`).join('')}
+      </table></div>`;
+    } else if (name === 'audit') {
+      const rows = await api('/api/admin/audit');
+      content.innerHTML = `<div class="card"><table>
+        <tr><th>الفاعل</th><th>الإجراء</th><th>الهدف</th><th>IP</th><th>التاريخ</th></tr>
+        ${rows.map(a => `<tr>
+          <td>${esc(a.actor)}</td><td>${esc(a.action)}</td>
+          <td>${esc(a.target)}</td><td>${esc(a.ip)}</td>
+          <td>${esc(a.created_at.slice(0,19).replace('T',' '))}</td>
+        </tr>`).join('')}
+      </table></div>`;
+    } else if (name === 'tickets') {
+      const rows = await api('/api/admin/tickets');
+      content.innerHTML = `<div class="card"><table>
+        <tr><th>النوع</th><th>الموضوع</th><th>النص</th><th>الحالة</th></tr>
+        ${rows.map(t => `<tr>
+          <td>${esc(t.type)}</td><td>${esc(t.subject)}</td>
+          <td>${esc(t.body)}</td><td>${esc(t.status)}</td>
+        </tr>`).join('')}
+      </table></div>`;
+    }
+  } catch (e) { content.innerHTML = `<div class="card" style="color:var(--red)">${esc(e.message)}</div>`; }
+}
+
+async function approve(uid) { await api(`/api/admin/users/${uid}/approve`, { method: 'POST' }); switchTab('users'); }
+async function suspend(uid) { await api(`/api/admin/users/${uid}/suspend`, { method: 'POST' }); switchTab('users'); }
+</script>
+</body>
+</html>
