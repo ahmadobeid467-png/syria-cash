@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     transfer_fee_pct: float = 0.5
     transfer_fee_min: float = 0.0
     algorithm: str = "HS256"
+    demo_deposit_max: int = 10000
 
     class Config:
         env_file = ".env"

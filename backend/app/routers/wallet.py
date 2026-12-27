@@ -1,8 +1,13 @@
+from decimal import Decimal
+from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, desc
 from sqlalchemy.orm import Session
 from ..deps import get_db, current_user
-from ..models import User, Wallet, LedgerEntry, Transaction, Notification
+from ..security import gen_ref_number
+from ..config import settings
+from ..models import (User, Wallet, LedgerEntry, Transaction, Notification,
+                      TxType, TxStatus, LedgerDirection)
 
 router = APIRouter(prefix="/api/wallet", tags=["wallet"])
 
@@ -61,3 +66,31 @@ def resolve(q: str, user: User = Depends(current_user), db: Session = Depends(ge
         "full_name": target.full_name,
         "phone_masked": _mask_phone(target.phone),
     }
+
+
+@router.post("/demo-deposit")
+def demo_deposit(body: dict, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    max_amt = float(getattr(settings, "demo_deposit_max", 0) or 0)
+    if max_amt <= 0:
+        raise HTTPException(403, "demo deposit disabled")
+    try:
+        amt = Decimal(str(body.get("amount", 0))).quantize(Decimal("0.01"))
+    except Exception:
+        raise HTTPException(400, "invalid amount")
+    if amt <= 0 or float(amt) > max_amt:
+        raise HTTPException(400, f"amount must be 0 < x <= {max_amt}")
+    w = db.scalar(select(Wallet).where(Wallet.user_id == user.id))
+    if not w:
+        raise HTTPException(400, "wallet missing")
+    w.balance = w.balance + amt
+    tx = Transaction(ref_number=gen_ref_number(), type=TxType.deposit,
+                     status=TxStatus.completed, to_wallet_id=w.id,
+                     amount=amt, fee=Decimal("0.00"),
+                     description="demo deposit",
+                     completed_at=datetime.utcnow())
+    db.add(tx); db.flush()
+    db.add(LedgerEntry(wallet_id=w.id, tx_id=tx.id,
+                       direction=LedgerDirection.credit, amount=amt,
+                       balance_after=w.balance, description="demo deposit"))
+    db.commit()
+    return {"ok": True, "balance": str(w.balance), "ref": tx.ref_number}
