@@ -31,12 +31,98 @@ class _S extends State<TransferScreen> {
   }
 
   Future<void> _scan() async {
-    final result = await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => const _QrScanPage()),
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 40, height: 4,
+              margin: const EdgeInsets.symmetric(vertical: 10),
+              decoration: BoxDecoration(color: const Color(0xFFE5E7EB),
+                  borderRadius: BorderRadius.circular(2))),
+          const Padding(
+            padding: EdgeInsets.only(bottom: 10),
+            child: Text('اختر طريقة المسح',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+          ),
+          ListTile(
+            leading: const Icon(Icons.qr_code_scanner, color: SyrianColors.green),
+            title: const Text('مسح بالكاميرا'),
+            subtitle: const Text('افتح الكاميرا ووجّهها نحو الرمز'),
+            onTap: () => Navigator.pop(ctx, 'camera'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.image_outlined, color: SyrianColors.green),
+            title: const Text('اختيار صورة من المعرض'),
+            subtitle: const Text('اختر صورة QR محفوظة'),
+            onTap: () => Navigator.pop(ctx, 'gallery'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.content_paste, color: SyrianColors.green),
+            title: const Text('لصق من الحافظة'),
+            onTap: () => Navigator.pop(ctx, 'paste'),
+          ),
+          const SizedBox(height: 6),
+        ]),
+      ),
     );
-    if (result != null && result.isNotEmpty) {
-      setState(() => to.text = result.trim());
-      await _resolveRecipient();
+    if (!mounted) return;
+    if (choice == 'camera') {
+      final result = await Navigator.of(context).push<String>(
+        MaterialPageRoute(builder: (_) => const _QrScanPage()),
+      );
+      if (result != null && result.isNotEmpty) {
+        setState(() => to.text = result.trim());
+        await _resolveRecipient();
+      }
+    } else if (choice == 'gallery') {
+      await _scanFromGallery();
+    } else if (choice == 'paste') {
+      await _paste();
+    }
+  }
+
+  Future<void> _scanFromGallery() async {
+    final picker = ImagePicker();
+    XFile? file;
+    try {
+      file = await picker.pickImage(source: ImageSource.gallery);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذّر فتح المعرض: $e')));
+      }
+      return;
+    }
+    if (file == null || !mounted) return;
+    MobileScannerController? tempController;
+    try {
+      tempController = MobileScannerController(autoStart: false);
+      final result = await tempController.analyzeImage(file.path);
+      if (result != null && result.barcodes.isNotEmpty) {
+        for (final b in result.barcodes) {
+          final v = b.rawValue;
+          if (v != null && v.isNotEmpty) {
+            setState(() => to.text = v.trim());
+            await _resolveRecipient();
+            return;
+          }
+        }
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('لم يتم العثور على باركود في الصورة')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('فشل قراءة الصورة: $e')));
+      }
+    } finally {
+      try { await tempController?.dispose(); } catch (_) {}
     }
   }
 
