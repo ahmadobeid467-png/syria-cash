@@ -386,7 +386,6 @@ class _QrScanPage extends StatefulWidget {
 class _QrScanPageState extends State<_QrScanPage> {
   final MobileScannerController controller = MobileScannerController(
     detectionSpeed: DetectionSpeed.noDuplicates,
-    autoStart: true,
   );
   bool _done = false;
   bool _checking = true;
@@ -445,13 +444,17 @@ class _QrScanPageState extends State<_QrScanPage> {
                       Navigator.of(context).pop(value);
                     },
                   ),
-                  IgnorePointer(child: Center(child: Container(
-                    width: 220, height: 220,
-                    decoration: BoxDecoration(
-                      border: Border.all(color: Colors.white, width: 3),
-                      borderRadius: BorderRadius.circular(18),
+                  IgnorePointer(
+                    child: Center(
+                      child: Container(
+                        width: 220, height: 220,
+                        decoration: BoxDecoration(
+                          border: Border.all(color: Colors.white, width: 3),
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                      ),
                     ),
-                  ))),
+                  ),
                   const Positioned(
                     left: 0, right: 0, bottom: 40,
                     child: Text('وجّه الكاميرا نحو رمز QR',
@@ -460,7 +463,8 @@ class _QrScanPageState extends State<_QrScanPage> {
                             shadows: [Shadow(color: Colors.black, blurRadius: 6)])),
                   ),
                 ])
-              : _buildPermissionDenied();
+              : _buildPermissionDenied(),
+    );
   }
 
   Widget _buildError(MobileScannerException error) {
@@ -475,13 +479,12 @@ class _QrScanPageState extends State<_QrScanPage> {
         Text('السبب: ${error.errorCode.name}',
             textAlign: TextAlign.center,
             style: const TextStyle(color: Colors.white70, fontSize: 13)),
-        if (error.errorDetails != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(error.errorDetails!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white54, fontSize: 11)),
-          ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(error.errorDetails?.toString() ?? '',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white54, fontSize: 11)),
+        ),
         const SizedBox(height: 20),
         ElevatedButton.icon(
           onPressed: () async {
