@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import '../api.dart';
 import 'transfer.dart';
+import 'receive.dart';
 import 'wallet.dart';
 import 'notifications.dart';
 import 'profile.dart';
@@ -91,7 +92,7 @@ class _S extends State<HomeScreen> {
   Widget _grid() {
     final items = <_Action>[
       _Action(Icons.send_rounded, 'إرسال أموال', () => _go(const TransferScreen())),
-      _Action(Icons.call_received_rounded, 'استقبال أموال', () => _go(const WalletScreen())),
+      _Action(Icons.call_received_rounded, 'استقبال أموال', () => _go(const ReceiveScreen())),
       _Action(Icons.swap_horiz_rounded, 'تحويل', () => _go(const TransferScreen())),
       _Action(Icons.add_card_rounded, 'شحن رصيد', () => _go(const WalletScreen())),
       _Action(Icons.receipt_long_rounded, 'الفواتير', () => _go(const SupportScreen())),
