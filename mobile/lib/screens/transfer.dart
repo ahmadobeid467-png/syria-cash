@@ -464,7 +464,6 @@ class _S extends State<TransferScreen> {
     );
   }
 }
-
 class _QrScanPage extends StatefulWidget {
   const _QrScanPage();
   @override State<_QrScanPage> createState() => _QrScanPageState();
@@ -472,38 +471,107 @@ class _QrScanPage extends StatefulWidget {
 
 class _QrScanPageState extends State<_QrScanPage> {
   final MobileScannerController controller = MobileScannerController(
+    autoStart: false,
     detectionSpeed: DetectionSpeed.noDuplicates,
+    facing: CameraFacing.back,
   );
   bool _done = false;
-  bool _checking = true;
   bool _granted = false;
-  String? _initError;
+  bool _checking = true;
+  bool _starting = false;
+  String? _diag;
 
   @override
   void initState() {
     super.initState();
-    _checkPermission();
+    _initFlow();
   }
 
-  Future<void> _checkPermission() async {
-    setState(() { _checking = true; _initError = null; });
+  Future<void> _initFlow() async {
+    setState(() { _checking = true; _diag = null; });
     try {
       var status = await Permission.camera.status;
-      if (status.isDenied || status.isRestricted || status.isLimited) {
+      if (!status.isGranted) {
         status = await Permission.camera.request();
       }
       if (!mounted) return;
       setState(() {
         _granted = status.isGranted;
         _checking = false;
+        _diag = status.isGranted ? null : 'permission: ${status.toString()}';
       });
+      if (status.isGranted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _startScanner());
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _initError = e.toString();
-        _granted = false;
         _checking = false;
+        _granted = false;
+        _diag = 'permission error: $e';
       });
+    }
+  }
+
+  Future<void> _startScanner() async {
+    if (_starting) return;
+    _starting = true;
+    if (mounted) setState(() => _diag = null);
+    await Future.delayed(const Duration(milliseconds: 500));
+    for (int attempt = 1; attempt <= 3; attempt++) {
+      if (!mounted) { _starting = false; return; }
+      try {
+        await controller.start();
+        _starting = false;
+        return;
+      } catch (e) {
+        if (attempt == 3) {
+          if (mounted) setState(() => _diag = 'start[$attempt]: $e');
+        } else {
+          await Future.delayed(Duration(milliseconds: 500 * attempt));
+        }
+      }
+    }
+    _starting = false;
+  }
+
+  Future<void> _pickFromGallery() async {
+    final picker = ImagePicker();
+    XFile? file;
+    try {
+      file = await picker.pickImage(source: ImageSource.gallery);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذّر فتح المعرض: $e')));
+      }
+      return;
+    }
+    if (file == null || !mounted) return;
+    MobileScannerController? tmp;
+    try {
+      tmp = MobileScannerController(autoStart: false);
+      final result = await tmp.analyzeImage(file.path);
+      if (result != null && result.barcodes.isNotEmpty) {
+        for (final b in result.barcodes) {
+          final v = b.rawValue;
+          if (v != null && v.isNotEmpty) {
+            if (mounted) Navigator.of(context).pop(v);
+            return;
+          }
+        }
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('لم يتم العثور على باركود')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('فشل تحليل الصورة: $e')));
+      }
+    } finally {
+      try { await tmp?.dispose(); } catch (_) {}
     }
   }
 
@@ -517,18 +585,19 @@ class _QrScanPageState extends State<_QrScanPage> {
       backgroundColor: Colors.black,
       body: _checking
           ? const Center(child: CircularProgressIndicator(color: Colors.white))
-          : _granted
-              ? Stack(children: [
+          : !_granted
+              ? _buildPermissionUI()
+              : Stack(children: [
                   MobileScanner(
                     controller: controller,
-                    errorBuilder: (context, error, child) => _buildError(error),
+                    errorBuilder: (context, error, child) => _buildScanError(error),
                     onDetect: (capture) {
                       if (_done) return;
                       if (capture.barcodes.isEmpty) return;
-                      final value = capture.barcodes.first.rawValue;
-                      if (value == null || value.isEmpty) return;
+                      final v = capture.barcodes.first.rawValue;
+                      if (v == null || v.isEmpty) return;
                       _done = true;
-                      Navigator.of(context).pop(value);
+                      Navigator.of(context).pop(v);
                     },
                   ),
                   IgnorePointer(
@@ -549,49 +618,11 @@ class _QrScanPageState extends State<_QrScanPage> {
                         style: TextStyle(color: Colors.white, fontSize: 15,
                             shadows: [Shadow(color: Colors.black, blurRadius: 6)])),
                   ),
-                ])
-              : _buildPermissionDenied(),
+                ]),
     );
   }
 
-  Widget _buildError(MobileScannerException error) {
-    return Center(child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.error_outline, color: Colors.redAccent, size: 56),
-        const SizedBox(height: 12),
-        const Text('تعذّر تشغيل الكاميرا',
-            style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 8),
-        Text('السبب: ${error.errorCode.name}',
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white70, fontSize: 13)),
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Text(error.errorDetails?.toString() ?? '',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white54, fontSize: 11)),
-        ),
-        const SizedBox(height: 20),
-        ElevatedButton.icon(
-          onPressed: () async {
-            try {
-              await controller.stop();
-              await controller.start();
-            } catch (_) {}
-          },
-          icon: const Icon(Icons.refresh),
-          label: const Text('إعادة المحاولة'),
-        ),
-        const SizedBox(height: 10),
-        const Text('أو أدخل رقم المستلم يدوياً في الحقل السابق',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white54, fontSize: 12)),
-      ]),
-    ));
-  }
-
-  Widget _buildPermissionDenied() {
+  Widget _buildPermissionUI() {
     return Center(child: Padding(
       padding: const EdgeInsets.all(24),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -599,17 +630,11 @@ class _QrScanPageState extends State<_QrScanPage> {
         const SizedBox(height: 12),
         const Text('إذن الكاميرا مطلوب',
             style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 8),
-        const Text('فعّل إذن الكاميرا من إعدادات التطبيق ثم أعد المحاولة',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white70)),
-        if (_initError != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(_initError!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white54, fontSize: 11)),
-          ),
+        if (_diag != null) Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(_diag!, textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white54, fontSize: 11)),
+        ),
         const SizedBox(height: 20),
         ElevatedButton.icon(
           onPressed: () => openAppSettings(),
@@ -617,11 +642,66 @@ class _QrScanPageState extends State<_QrScanPage> {
           label: const Text('فتح الإعدادات'),
         ),
         const SizedBox(height: 10),
+        ElevatedButton.icon(
+          onPressed: _pickFromGallery,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: SyrianColors.green, foregroundColor: Colors.white),
+          icon: const Icon(Icons.image_outlined),
+          label: const Text('اختيار صورة من المعرض'),
+        ),
+        const SizedBox(height: 10),
         TextButton(
-          onPressed: _checkPermission,
+          onPressed: _initFlow,
           child: const Text('إعادة المحاولة', style: TextStyle(color: Colors.white)),
         ),
       ]),
+    ));
+  }
+
+  Widget _buildScanError(MobileScannerException error) {
+    String msg = '—';
+    String ext = '—';
+    try {
+      final d = error.errorDetails;
+      if (d != null) {
+        try { msg = d.message ?? '—'; } catch (_) {}
+        try { ext = d.details ?? '—'; } catch (_) {}
+      }
+    } catch (_) {}
+    return Center(child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.error_outline, color: Colors.redAccent, size: 48),
+        const SizedBox(height: 10),
+        const Text('تعذّر تشغيل الكاميرا',
+            style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        Text('Code: ${error.errorCode.name}',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white70, fontSize: 12)),
+        const SizedBox(height: 4),
+        Text('Message: $msg',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white70, fontSize: 11)),
+        const SizedBox(height: 4),
+        Text('Details: $ext',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white54, fontSize: 10)),
+        const SizedBox(height: 14),
+        ElevatedButton.icon(
+          onPressed: _startScanner,
+          icon: const Icon(Icons.refresh),
+          label: const Text('إعادة المحاولة'),
+        ),
+        const SizedBox(height: 8),
+        ElevatedButton.icon(
+          onPressed: _pickFromGallery,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: SyrianColors.green, foregroundColor: Colors.white),
+          icon: const Icon(Icons.image_outlined),
+          label: const Text('اختيار صورة من المعرض'),
+        ),
+      ])),
     ));
   }
 }
