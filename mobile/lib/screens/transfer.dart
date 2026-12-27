@@ -664,8 +664,8 @@ class _QrScanPageState extends State<_QrScanPage> {
     try {
       final d = error.errorDetails;
       if (d != null) {
-        try { msg = d.message ?? '—'; } catch (_) {}
-        try { ext = d.details ?? '—'; } catch (_) {}
+        try { msg = (d as dynamic).message?.toString() ?? '—'; } catch (_) {}
+        try { ext = (d as dynamic).details?.toString() ?? '—'; } catch (_) {}
       }
     } catch (_) {}
     return Center(child: Padding(
