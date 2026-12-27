@@ -32,6 +32,8 @@ def do_transfer(body: TransferIn, user: User = Depends(current_user), db: Sessio
          or db.scalar(select(User).where(User.wallet_number == target))
     if not tu: raise HTTPException(404, "recipient not found")
     if tu.id == user.id: raise HTTPException(400, "cannot transfer to self")
+    if body.to_name and body.to_name.strip() != tu.full_name:
+        raise HTTPException(409, "recipient_mismatch: الاسم غير مطابق — تحقق قبل التحويل")
 
     src = db.scalar(select(Wallet).where(Wallet.user_id == user.id))
     dst = db.scalar(select(Wallet).where(Wallet.user_id == tu.id))

@@ -33,6 +33,7 @@ class TransferIn(BaseModel):
     amount: Decimal = Field(gt=Decimal("0"))
     description: str | None = Field(default=None, max_length=200)
     pin: str = Field(min_length=4, max_length=6)
+    to_name: str | None = Field(default=None, max_length=120)
 
 class ChangePinIn(BaseModel):
     current_pin: str; new_pin: str = Field(min_length=4, max_length=6)

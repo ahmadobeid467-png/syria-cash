@@ -15,6 +15,10 @@ class _S extends State<TransferScreen> {
       desc = TextEditingController(), pin = TextEditingController();
   bool busy = false; String? err; String? _idemKey;
   String? _balance;
+  String? _resolvedName, _resolvedWallet, _resolvedPhone;
+  bool _resolving = false;
+  String? _resolveError;
+  DateTime? _lastLookup;
 
   @override void initState() { super.initState(); _loadBalance(); }
 
@@ -31,6 +35,7 @@ class _S extends State<TransferScreen> {
     );
     if (result != null && result.isNotEmpty) {
       setState(() => to.text = result.trim());
+      await _resolveRecipient();
     }
   }
 
@@ -44,6 +49,34 @@ class _S extends State<TransferScreen> {
       return;
     }
     setState(() => to.text = text);
+    await _resolveRecipient();
+  }
+
+  Future<void> _resolveRecipient() async {
+    final q = to.text.trim();
+    if (q.length < 6) {
+      setState(() { _resolvedName = null; _resolveError = null; });
+      return;
+    }
+    final now = DateTime.now();
+    if (_lastLookup != null && now.difference(_lastLookup!).inMilliseconds < 400) return;
+    _lastLookup = now;
+    setState(() { _resolving = true; _resolveError = null; });
+    try {
+      final r = await Api.get('/api/wallet/resolve?q=${Uri.encodeQueryComponent(q)}');
+      setState(() {
+        _resolvedName = r['full_name']?.toString();
+        _resolvedWallet = r['wallet_number']?.toString();
+        _resolvedPhone = r['phone_masked']?.toString();
+      });
+    } catch (e) {
+      setState(() {
+        _resolvedName = null;
+        _resolveError = e.toString().replaceFirst('Exception: ', '');
+      });
+    } finally {
+      if (mounted) setState(() => _resolving = false);
+    }
   }
 
   Future<void> _submit() async {
@@ -56,6 +89,7 @@ class _S extends State<TransferScreen> {
         'amount': double.parse(amount.text.trim()).toString(),
         'description': desc.text.trim().isEmpty ? null : desc.text.trim(),
         'pin': pin.text.trim(),
+        'to_name': _resolvedName,
       });
       if (!mounted) return;
       await showDialog(context: context, builder: (_) => AlertDialog(
@@ -176,6 +210,7 @@ class _S extends State<TransferScreen> {
                 const SizedBox(height: 8),
                 TextField(
                   controller: to,
+                  onChanged: (_) => _resolveRecipient(),
                   decoration: _fieldDeco(
                     hint: '+9639XXXXXXXX أو SY...',
                     prefix: const Icon(Icons.person_outline, color: SyrianColors.green),
@@ -193,6 +228,65 @@ class _S extends State<TransferScreen> {
                     ]),
                   ),
                 ),
+
+                if (_resolving)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 10),
+                    child: Row(children: [
+                      SizedBox(width: 14, height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2,
+                              color: SyrianColors.green)),
+                      SizedBox(width: 8),
+                      Text('جارٍ التحقق من المستلم...',
+                          style: TextStyle(color: SyrianColors.muted, fontSize: 12)),
+                    ]),
+                  )
+                else if (_resolvedName != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: SyrianColors.green.withAlpha(26),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: SyrianColors.green.withAlpha(80)),
+                      ),
+                      child: Row(children: [
+                        const Icon(Icons.verified_user, color: SyrianColors.green, size: 20),
+                        const SizedBox(width: 10),
+                        Expanded(child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('أنت سترسل إلى',
+                                style: TextStyle(fontSize: 11, color: SyrianColors.muted)),
+                            Text(_resolvedName!,
+                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                            Text('${_resolvedWallet ?? ''}${_resolvedPhone != null ? ' · ${_resolvedPhone!}' : ''}',
+                                style: const TextStyle(fontSize: 11, color: SyrianColors.muted)),
+                          ],
+                        )),
+                      ]),
+                    ),
+                  )
+                else if (_resolveError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: SyrianColors.red.withAlpha(30),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: SyrianColors.red.withAlpha(120)),
+                      ),
+                      child: Row(children: [
+                        const Icon(Icons.error_outline, color: SyrianColors.red, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(_resolveError!,
+                            style: const TextStyle(color: SyrianColors.red, fontSize: 12))),
+                      ]),
+                    ),
+                  ),
+
                 const SizedBox(height: 14),
 
                 // المبلغ

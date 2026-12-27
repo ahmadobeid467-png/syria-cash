@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, desc
 from sqlalchemy.orm import Session
 from ..deps import get_db, current_user
@@ -38,3 +38,26 @@ def notifications(user: User = Depends(current_user), db: Session = Depends(get_
                       .order_by(desc(Notification.created_at)).limit(100)).all()
     return [{"id": n.id, "type": n.type, "title": n.title, "body": n.body,
              "read": n.read_at is not None, "created_at": n.created_at.isoformat()} for n in rows]
+
+
+def _mask_phone(phone: str) -> str:
+    if len(phone) < 8:
+        return phone
+    return phone[:6] + '****' + phone[-3:]
+
+@router.get("/resolve")
+def resolve(q: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    q = (q or "").strip()
+    if not q:
+        raise HTTPException(400, "empty")
+    target = db.scalar(select(User).where(User.phone == q)) \
+             or db.scalar(select(User).where(User.wallet_number == q))
+    if not target:
+        raise HTTPException(404, "المستلم غير موجود")
+    if target.id == user.id:
+        raise HTTPException(400, "لا يمكن التحويل إلى نفسك")
+    return {
+        "wallet_number": target.wallet_number,
+        "full_name": target.full_name,
+        "phone_masked": _mask_phone(target.phone),
+    }
