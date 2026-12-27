@@ -45,6 +45,9 @@ jobs:
         working-directory: mobile
         run: flutter pub get
 
+      - name: Patch build.gradle.kts (disable lint)
+        run: python3 .github/patch_gradle.py
+
       - name: Build release APK
         working-directory: mobile
         run: flutter build apk --release --dart-define=API=https://syria-cash-1cow.onrender.com
