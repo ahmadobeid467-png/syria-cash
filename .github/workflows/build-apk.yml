@@ -47,7 +47,7 @@ jobs:
 
       - name: Build release APK
         working-directory: mobile
-        run: flutter build apk --release --dart-define=API=http://127.0.0.1:8000
+        run: flutter build apk --release --dart-define=API=https://syria-cash-1cow.onrender.com
 
       - name: Upload APK
         uses: actions/upload-artifact@v5
