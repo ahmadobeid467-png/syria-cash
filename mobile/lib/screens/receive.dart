@@ -19,7 +19,7 @@ class _S extends State<ReceiveScreen> {
 
   Future<void> _load() async {
     try {
-      final r = await Api.get('/api/wallet/me');
+      final r = await Api.getCached('/api/wallet/me');
       setState(() { wallet = r; loading = false; });
     } catch (e) {
       setState(() { err = e.toString().replaceFirst('Exception: ', ''); loading = false; });

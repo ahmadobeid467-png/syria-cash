@@ -26,7 +26,7 @@ class _S extends State<TransferScreen> {
 
   Future<void> _loadBalance() async {
     try {
-      final r = await Api.get('/api/wallet/me');
+      final r = await Api.getCached('/api/wallet/me');
       if (mounted) setState(() => _balance = r['balance']?.toString());
     } catch (_) {}
   }
