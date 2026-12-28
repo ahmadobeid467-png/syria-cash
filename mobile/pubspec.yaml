@@ -1,7 +1,7 @@
 name: syria_cash
 description: SYRIA CASH — محفظتك الرقمية
 publish_to: 'none'
-version: 1.0.13+14
+version: 1.0.14+15
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -17,7 +17,7 @@ dependencies:
   google_fonts: ^6.2.1
   cupertino_icons: ^1.0.6
   qr_flutter: ^4.1.0
-  mobile_scanner: ^5.2.3
+  mobile_scanner: ^7.0.0
   share_plus: ^10.0.2
   permission_handler: ^11.3.1
   image_picker: ^1.1.2
