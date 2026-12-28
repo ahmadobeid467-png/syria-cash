@@ -590,7 +590,7 @@ class _QrScanPageState extends State<_QrScanPage> {
               : Stack(children: [
                   MobileScanner(
                     controller: controller,
-                    errorBuilder: (context, error, child) => _buildScanError(error),
+                    errorBuilder: (context, error) => _buildScanError(error),
                     onDetect: (capture) {
                       if (_done) return;
                       if (capture.barcodes.isEmpty) return;
