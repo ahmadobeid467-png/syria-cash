@@ -52,6 +52,18 @@ jobs:
         working-directory: mobile
         run: flutter build apk --release --dart-define=API=https://syria-cash-1cow.onrender.com
 
+      - name: Diagnostic - list APK files
+        if: always()
+        run: |
+          echo "=== APK files in mobile/build ==="
+          find mobile/build -name "*.apk" -type f 2>&1 || true
+          echo "=== flutter-apk dir ==="
+          ls -la mobile/build/app/outputs/flutter-apk/ 2>&1 || true
+          echo "=== outputs tree ==="
+          find mobile/build/app/outputs -maxdepth 3 -type f 2>&1 | head -40 || true
+          echo "=== current build.gradle.kts ==="
+          grep -E "compileSdk|minSdk|targetSdk|signingConfig" mobile/android/app/build.gradle.kts 2>&1 || true
+
       - name: Upload APK
         uses: actions/upload-artifact@v5
         with:
