@@ -2,9 +2,11 @@ import pathlib, re
 
 p = pathlib.Path('mobile/android/app/build.gradle.kts')
 s = p.read_text()
-s = re.sub(r'compileSdk\s*=\s*(?:flutter\.compileSdkVersion)?\d*', 'compileSdk = 35', s, count=1)
-s = re.sub(r'minSdk\s*=\s*(?:flutter\.minSdkVersion)?\d*', 'minSdk = 21', s, count=1)
-s = re.sub(r'targetSdk\s*=\s*(?:flutter\.targetSdkVersion)?\d*', 'targetSdk = 35', s, count=1)
+
+s = re.sub(r'compileSdk\s*=\s*[^\n]+', 'compileSdk = 36', s)
+s = re.sub(r'minSdk\s*=\s*[^\n]+', 'minSdk = 24', s)
+s = re.sub(r'targetSdk\s*=\s*[^\n]+', 'targetSdk = 36', s)
+
 if 'lint {' not in s:
     idx = s.find('android {\n')
     if idx >= 0:
@@ -15,14 +17,30 @@ if 'lint {' not in s:
         checkDependencies = false
     }
 """ + s[idx+len('android {\n'):]
-p.write_text(s)
-print('app/build.gradle.kts updated')
 
-p2 = pathlib.Path('mobile/android/settings.gradle.kts')
-if p2.exists():
-    s2 = p2.read_text()
-    m = re.search(r'id\("org\.jetbrains\.kotlin\.android"\)\s+version\s+"([^"]+)"', s2)
-    if m:
-        s2 = s2.replace(f'version "{m.group(1)}"', 'version "2.0.0"', 1)
-        p2.write_text(s2)
-        print('kotlin:', m.group(1), '-> 2.0.0')
+p.write_text(s)
+
+print("=== app/build.gradle.kts AFTER PATCH ===")
+print(s)
+print("=== END ===")
+
+# root build.gradle.kts — مرر compileSdk لكل subprojects
+root = pathlib.Path('mobile/android/build.gradle.kts')
+if root.exists():
+    rs = root.read_text()
+    if 'compileSdk = 36' not in rs:
+        rs += """
+
+subprojects {
+    afterEvaluate {
+        val ext = extensions.findByName("android")
+        if (ext != null) {
+            try {
+                (ext as com.android.build.gradle.BaseExtension).compileSdkVersion(36)
+            } catch (_: Throwable) {}
+        }
+    }
+}
+"""
+        root.write_text(rs)
+        print("root build.gradle.kts updated (subprojects compileSdk 36)")
