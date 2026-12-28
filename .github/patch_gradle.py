@@ -3,41 +3,26 @@ import pathlib, re
 p = pathlib.Path('mobile/android/app/build.gradle.kts')
 s = p.read_text()
 
-if 'java.util.Properties' not in s:
-    s = 'import java.util.Properties\nimport java.io.FileInputStream\n\n' + s
+# 1. احذف signingConfigs block
+s = re.sub(r'\n    signingConfigs \{[\s\S]*?\n    \}\n', '\n', s, count=1)
 
-if 'keystoreProperties' not in s:
-    s = s.replace('android {\n', '''val keystoreProperties = Properties()
-val keystorePropertiesFile = rootProject.file("key.properties")
-if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
-}
+# 2. احذف keystoreProperties block
+s = re.sub(r'\nval keystoreProperties = Properties\(\)[\s\S]*?\n\}\n', '\n', s, count=1)
 
-android {
-''', 1)
+# 3. احذف imports
+s = re.sub(r'^import java\.util\.Properties\n', '', s, count=1, flags=re.M)
+s = re.sub(r'^import java\.io\.FileInputStream\n', '', s, count=1, flags=re.M)
 
-if 'signingConfigs {' not in s:
-    s = s.replace('    defaultConfig {\n', '''    signingConfigs {
-        create("release") {
-            keyAlias = keystoreProperties["keyAlias"] as String
-            keyPassword = keystoreProperties["keyPassword"] as String
-            storeFile = file(keystoreProperties["storeFile"] as String)
-            storePassword = keystoreProperties["storePassword"] as String
-        }
-    }
+# 4. رجّع debug signing
+s = s.replace('signingConfig = signingConfigs.getByName("release")',
+              'signingConfig = signingConfigs.getByName("debug")')
 
-    defaultConfig {
-''', 1)
-
-s = s.replace(
-    'signingConfig = signingConfigs.getByName("debug")',
-    'signingConfig = signingConfigs.getByName("release")'
-)
-
+# 5. compileSdk/minSdk/targetSdk
 s = re.sub(r'compileSdk\s*=\s*[^\n]+', 'compileSdk = 36', s)
 s = re.sub(r'minSdk\s*=\s*[^\n]+', 'minSdk = 24', s)
 s = re.sub(r'targetSdk\s*=\s*[^\n]+', 'targetSdk = 36', s)
 
+# 6. lint
 if 'lint {' not in s:
     idx = s.find('android {\n')
     if idx >= 0:
