@@ -18,9 +18,9 @@ s = s.replace('signingConfig = signingConfigs.getByName("release")',
               'signingConfig = signingConfigs.getByName("debug")')
 
 # 5. compileSdk/minSdk/targetSdk
-s = re.sub(r'compileSdk\s*=\s*[^\n]+', 'compileSdk = 36', s)
+s = re.sub(r'compileSdk\s*=\s*[^\n]+', 'compileSdk = 35', s)
 s = re.sub(r'minSdk\s*=\s*[^\n]+', 'minSdk = 24', s)
-s = re.sub(r'targetSdk\s*=\s*[^\n]+', 'targetSdk = 36', s)
+s = re.sub(r'targetSdk\s*=\s*[^\n]+', 'targetSdk = 35', s)
 
 # 6. lint
 if 'lint {' not in s:

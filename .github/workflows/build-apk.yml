@@ -48,9 +48,15 @@ jobs:
       - name: Patch build.gradle.kts (disable lint)
         run: python3 .github/patch_gradle.py
 
+      - name: Gradle properties tweaks
+        run: |
+          echo "org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" >> mobile/android/gradle.properties
+          echo "android.enableR8.fullMode=false" >> mobile/android/gradle.properties
+          echo "android.useAndroidX=true" >> mobile/android/gradle.properties
+
       - name: Build release APK
         working-directory: mobile
-        run: flutter build apk --release --dart-define=API=https://syria-cash-1cow.onrender.com
+        run: flutter build apk --release --verbose --dart-define=API=https://syria-cash-1cow.onrender.com
 
       - name: Diagnostic - list APK files
         if: always()
